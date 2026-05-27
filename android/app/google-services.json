@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "361622289323",
+    "project_id": "pastillap-e3142",
+    "storage_bucket": "pastillap-e3142.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:361622289323:android:dd74d947b9474d77f430ee",
+        "android_client_info": {
+          "package_name": "com.example.pastillasid"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBBCQI3a7Z-b09NZut4LwK5ebqZfcjj2V0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
