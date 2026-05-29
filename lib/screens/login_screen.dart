@@ -26,19 +26,15 @@ class _LoginScreenState extends State<LoginScreen> {
       if (resultado != null) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) => const PerfilScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const PerfilScreen()),
         );
       }
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -63,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.12),
+                    color: Colors.black.withValues(alpha: 0.12),
                     blurRadius: 12,
                     offset: const Offset(0, 5),
                   ),
@@ -81,19 +77,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Text(
                     'MediAlert Senior',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 10),
                   const Text(
                     'Inicia sesión para guardar tus medicamentos y horarios.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.black54,
-                    ),
+                    style: TextStyle(fontSize: 16, color: Colors.black54),
                   ),
                   const SizedBox(height: 28),
                   SizedBox(
@@ -103,9 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: cargando ? null : loginGoogle,
                       icon: const Icon(Icons.login),
                       label: Text(
-                        cargando
-                            ? 'Ingresando...'
-                            : 'Continuar con Google',
+                        cargando ? 'Ingresando...' : 'Continuar con Google',
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF8B3F05),

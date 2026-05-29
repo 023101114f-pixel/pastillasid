@@ -1,31 +1,53 @@
-import 'screens/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import 'firebase_options.dart';
-import 'models/medicamento.dart';
-import 'services/medicamento_service.dart';
-import 'screens/add_medicamento_screen.dart';
+import 'services/notification_service.dart';
+import 'screens/login_screen.dart';
+import 'screens/main_menu_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+  await NotificationService.instancia.inicializar();
+
   runApp(const MediAlertApp());
 }
 
-class MediAlertApp extends StatelessWidget {
+class MediAlertApp extends StatefulWidget {
   const MediAlertApp({super.key});
+
+  @override
+  State<MediAlertApp> createState() => _MediAlertAppState();
+}
+
+class _MediAlertAppState extends State<MediAlertApp> {
+  ThemeMode themeMode = ThemeMode.light;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: NotificationService.navigatorKey,
       title: 'MediAlert Senior',
       debugShowCheckedModeBanner: false,
+      themeMode: themeMode,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF93430B)),
-        scaffoldBackgroundColor: const Color(0xFFFFD6CC),
+        brightness: Brightness.light,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF93430B),
+          brightness: Brightness.light,
+        ),
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF93430B),
+          brightness: Brightness.dark,
+        ),
       ),
       home: const LoginScreen(),
     );
@@ -57,18 +79,19 @@ class _PerfilScreenState extends State<PerfilScreen> {
       return;
     }
 
-    Navigator.push(
+    Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (_) => HomeScreen(rangoEdad: rangoSeleccionado!),
+        builder: (_) => MainMenuScreen(rangoEdad: rangoSeleccionado!),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool esOscuro = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFFD6CC),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -85,24 +108,27 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   ),
                 ),
                 const SizedBox(height: 30),
-                const Text(
+                Text(
                   'Configuración del\npaciente',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
                     height: 1.1,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 28),
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: esOscuro
+                        ? Theme.of(context).colorScheme.surfaceContainerHighest
+                        : Colors.white,
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.12),
+                        color: Colors.black.withValues(alpha: 0.12),
                         blurRadius: 12,
                         offset: const Offset(0, 5),
                       ),
@@ -110,11 +136,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   ),
                   child: Column(
                     children: [
-                      const Text(
+                      Text(
                         'Selecciona tu rango de edad',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -180,156 +207,6 @@ class _PerfilScreenState extends State<PerfilScreen> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class HomeScreen extends StatefulWidget {
-  final String rangoEdad;
-
-  const HomeScreen({super.key, required this.rangoEdad});
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  List<Medicamento> medicamentos = [];
-
-  @override
-  void initState() {
-    super.initState();
-    cargarMedicamentos();
-  }
-
-  void cargarMedicamentos() {
-    setState(() {
-      medicamentos = MedicamentoService.obtenerMedicamentos();
-    });
-  }
-
-  Future<void> abrirAgregarMedicamento() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const AddMedicamentoScreen()),
-    );
-
-    cargarMedicamentos();
-  }
-
-  void eliminarMedicamento(int index) {
-    MedicamentoService.eliminarMedicamento(index);
-    cargarMedicamentos();
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Medicamento eliminado')));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFFD6CC),
-      appBar: AppBar(
-        title: const Text('Mis Medicamentos'),
-        backgroundColor: const Color(0xFF8B3F05),
-        foregroundColor: Colors.white,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Paciente: ${widget.rangoEdad}',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: const Column(
-                children: [
-                  Icon(
-                    Icons.calendar_month,
-                    size: 55,
-                    color: Color(0xFFD43D3D),
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'Hoy',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: medicamentos.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No tienes medicamentos programados para hoy',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16),
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: medicamentos.length,
-                      itemBuilder: (context, index) {
-                        final medicamento = medicamentos[index];
-
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: ListTile(
-                            leading: const Icon(
-                              Icons.medication,
-                              color: Color(0xFFD43D3D),
-                            ),
-                            title: Text(
-                              medicamento.nombre,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${medicamento.dias.join(", ")} - ${medicamento.hora}',
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.delete),
-                              onPressed: () {
-                                eliminarMedicamento(index);
-                              },
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            SizedBox(
-              height: 58,
-              child: ElevatedButton.icon(
-                onPressed: abrirAgregarMedicamento,
-                icon: const Icon(Icons.add),
-                label: const Text('Añadir medicamento'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF8B3F05),
-                  foregroundColor: Colors.white,
-                  textStyle: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

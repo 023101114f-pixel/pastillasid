@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/medicamento.dart';
 import '../services/medicamento_service.dart';
+import '../services/notification_service.dart';
 
 class AddMedicamentoScreen extends StatefulWidget {
   const AddMedicamentoScreen({super.key});
@@ -11,35 +12,64 @@ class AddMedicamentoScreen extends StatefulWidget {
 
 class _AddMedicamentoScreenState extends State<AddMedicamentoScreen> {
   final TextEditingController nombreController = TextEditingController();
+  final TextEditingController cantidadController = TextEditingController();
 
   final List<String> diasSemana = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   final List<String> diasSeleccionados = [];
 
-  TimeOfDay horaSeleccionada = const TimeOfDay(hour: 9, minute: 0);
+  final List<String> tiposDosis = [
+    'Píldora',
+    'Cuchara',
+    'Gotas',
+    'Mililitros',
+    'Cápsula',
+    'Tableta',
+    'Jarabe',
+  ];
+
+  String tipoSeleccionado = 'Píldora';
+
+  final List<TimeOfDay> horasSeleccionadas = [
+    const TimeOfDay(hour: 8, minute: 0),
+  ];
 
   @override
   void dispose() {
     nombreController.dispose();
+    cantidadController.dispose();
     super.dispose();
   }
 
-  Future<void> seleccionarHora() async {
+  String formatearHora(TimeOfDay hora) {
+    final h = hora.hour.toString().padLeft(2, '0');
+    final m = hora.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  Future<void> agregarHora() async {
     final TimeOfDay? nuevaHora = await showTimePicker(
       context: context,
-      initialTime: horaSeleccionada,
+      initialTime: const TimeOfDay(hour: 8, minute: 0),
     );
 
     if (nuevaHora != null) {
       setState(() {
-        horaSeleccionada = nuevaHora;
+        horasSeleccionadas.add(nuevaHora);
       });
     }
   }
 
-  String obtenerHoraFormateada() {
-    final hora = horaSeleccionada.hour.toString().padLeft(2, '0');
-    final minuto = horaSeleccionada.minute.toString().padLeft(2, '0');
-    return '$hora:$minuto';
+  void eliminarHora(int index) {
+    if (horasSeleccionadas.length == 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Debe existir al menos una hora de toma')),
+      );
+      return;
+    }
+
+    setState(() {
+      horasSeleccionadas.removeAt(index);
+    });
   }
 
   void seleccionarTodos() {
@@ -51,45 +81,64 @@ class _AddMedicamentoScreenState extends State<AddMedicamentoScreen> {
 
   void guardarMedicamento() {
     final nombre = nombreController.text.trim();
+    final cantidad = cantidadController.text.trim();
 
     if (nombre.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ingresa el nombre del medicamento'),
-        ),
+        const SnackBar(content: Text('Ingresa el nombre del medicamento')),
+      );
+      return;
+    }
+
+    if (cantidad.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ingresa la cantidad de la dosis')),
       );
       return;
     }
 
     if (diasSeleccionados.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selecciona al menos un día'),
-        ),
+        const SnackBar(content: Text('Selecciona al menos un día')),
       );
       return;
     }
 
     final medicamento = Medicamento(
       nombre: nombre,
+      tipoDosis: tipoSeleccionado,
+      cantidad: cantidad,
       dias: List.from(diasSeleccionados),
-      hora: obtenerHoraFormateada(),
+      horas: horasSeleccionadas.map(formatearHora).toList(),
     );
 
     MedicamentoService.agregarMedicamento(medicamento);
+    for (int i = 0; i < medicamento.horas.length; i++) {
+      final id = DateTime.now().millisecondsSinceEpoch.remainder(100000) + i;
+
+      NotificationService.instancia.programarToma(
+        id: id,
+        nombreMedicamento: medicamento.nombre,
+        dosis: '${medicamento.cantidad} ${medicamento.tipoDosis}',
+        hora: medicamento.horas[i],
+      );
+    }
 
     Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool esModoOscuro = Theme.of(context).brightness == Brightness.dark;
+    final Color fondoTarjeta = esModoOscuro
+        ? const Color(0xFF1E1E1E)
+        : Colors.white;
+    final Color fondoSuave = esModoOscuro
+        ? const Color(0xFF2C2C2C)
+        : const Color(0xFFFFD6CC);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFFD6CC),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF8B3F05),
-        foregroundColor: Colors.white,
-        title: const Text('Añadir Medicamento'),
-      ),
+      appBar: AppBar(title: const Text('Añadir Medicamento')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -97,26 +146,68 @@ class _AddMedicamentoScreenState extends State<AddMedicamentoScreen> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: fondoTarjeta,
                 borderRadius: BorderRadius.circular(18),
               ),
-              child: TextField(
-                controller: nombreController,
-                decoration: InputDecoration(
-                  labelText: 'Nombre del medicamento',
-                  hintText: 'Ejemplo: Paracetamol',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: nombreController,
+                    decoration: InputDecoration(
+                      labelText: 'Nombre del medicamento',
+                      hintText: 'Ejemplo: Paracetamol',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    initialValue: tipoSeleccionado,
+                    decoration: InputDecoration(
+                      labelText: 'Tipo de toma',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    items: tiposDosis.map((tipo) {
+                      return DropdownMenuItem(value: tipo, child: Text(tipo));
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        setState(() {
+                          tipoSeleccionado = value;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: cantidadController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Cantidad',
+                      hintText: tipoSeleccionado == 'Cuchara'
+                          ? 'Ejemplo: 1 cucharada'
+                          : tipoSeleccionado == 'Mililitros'
+                          ? 'Ejemplo: 5 ml'
+                          : 'Ejemplo: 1',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
+
             const SizedBox(height: 18),
+
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: fondoTarjeta,
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Column(
@@ -124,10 +215,7 @@ class _AddMedicamentoScreenState extends State<AddMedicamentoScreen> {
                 children: [
                   const Text(
                     'Días de la semana',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -147,12 +235,14 @@ class _AddMedicamentoScreenState extends State<AddMedicamentoScreen> {
                         },
                         child: CircleAvatar(
                           backgroundColor: seleccionado
-                              ? const Color(0xFF8B3F05)
-                              : const Color(0xFFFFD6CC),
+                              ? Theme.of(context).colorScheme.primary
+                              : fondoSuave,
                           child: Text(
                             dia,
                             style: TextStyle(
-                              color: seleccionado ? Colors.white : Colors.black,
+                              color: seleccionado
+                                  ? Colors.white
+                                  : Theme.of(context).colorScheme.onSurface,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -165,73 +255,89 @@ class _AddMedicamentoScreenState extends State<AddMedicamentoScreen> {
                     width: double.infinity,
                     child: ElevatedButton(
                       onPressed: seleccionarTodos,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFA94F2A),
-                        foregroundColor: Colors.white,
-                      ),
                       child: const Text('Seleccionar todos'),
                     ),
                   ),
                 ],
               ),
             ),
+
             const SizedBox(height: 18),
+
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: fondoTarjeta,
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Horario',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    'Horas de toma',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 14),
-                  InkWell(
-                    onTap: seleccionarHora,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
+
+                  ...horasSeleccionadas.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final hora = entry.value;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFFD6CC),
+                        color: fondoSuave,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text(
-                        obtenerHoraFormateada(),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.access_time),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              formatearHora(hora),
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => eliminarHora(index),
+                            icon: const Icon(Icons.delete),
+                          ),
+                        ],
                       ),
+                    );
+                  }),
+
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: agregarHora,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Agregar otra hora'),
                     ),
                   ),
                 ],
               ),
             ),
+
             const SizedBox(height: 28),
+
             SizedBox(
               width: double.infinity,
               height: 58,
               child: ElevatedButton(
                 onPressed: guardarMedicamento,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF8B3F05),
-                  foregroundColor: Colors.white,
-                ),
                 child: const Text(
                   'Guardar medicamento',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ),
             ),
